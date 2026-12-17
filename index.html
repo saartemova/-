@@ -67,8 +67,12 @@ function addParts(x, y, c, n = 10) {
 }
 
 function start() {
- currentLoseSound.pause();
- currentLoseSound.currentTime = 0;
+loseSounds.forEach(sound => {
+sound.play().then(() => {
+sound.pause();
+sound.currentTime = 0; 
+}).catch(() => {});
+});
 bgMusic.currentTime = 0;
 bgMusic.play(); 
  score = 0; spd = baseSpd; frame = 0; p.y = GY; p.vy = 0; p.ground = true;
@@ -190,20 +194,20 @@ function drawBottle(x, y, scale, withLegs) {
   ctx.restore();
 }
 
-function update() {
-  frame++;
+function update(dt) {
+  frame+= dt; 
   if (state !== 'play') return;
 
   if (!p.ground) {
-    p.vy += 0.68; p.y += p.vy;
+    p.vy += 0.68 * dt; p.y += p.vy * dt;
     if (p.y >= GY) { p.y = GY; p.vy = 0; p.ground = true; }
   }
 
   runner.x = 340 + Math.sin(frame * 0.03) * 45;
   let overObs = obs.some(o => o.x < runner.x + 60 && o.x + o.w > runner.x - 20);
-  runner.jumpY += ((overObs ? -48 : 0) - runner.jumpY) * 0.22;
+  runner.jumpY += ((overObs ? -48 : 0) - runner.jumpY) * Math.min(1, 0.22 * dt);
 
-  itemTimer--;
+  itemTimer-= dt;
   if (itemTimer <= 0) {
     const high = Math.random() > 0.45;
     items.push({x: W + 30, y: high ? GY - 115 : GY - 52, w: 26, h: 38, p: Math.random()*6});
@@ -213,7 +217,7 @@ function update() {
   const pb = {x: p.x+8, y: p.y-p.h+8, w: p.w-14, h: p.h-10};
   for (let i = items.length - 1; i >= 0; i--) {
     const it = items[i];
-    it.x -= spd * 0.92;
+    it.x -= spd * 0.92 * dt;
     if (pb.x < it.x + it.w && pb.x + pb.w > it.x && pb.y < it.y + it.h && pb.y + pb.h > it.y) {
       score++;
       spd = Math.min(11.5, baseSpd + score * 0.22);
@@ -225,7 +229,7 @@ function update() {
     if (it.x < -40) items.splice(i, 1);
   }
 
-  obsTimer--;
+  obsTimer-= dt;
   if (obsTimer <= 0) {
     const stump = Math.random() > 0.45;
     obs.push({x: W + 30, w: stump ? 34 : 42, h: stump ? 32 : 24, stump});
@@ -233,7 +237,7 @@ function update() {
   }
 
   for (let i = obs.length - 1; i >= 0; i--) {
-const o = obs[i]; o.x -= spd;
+const o = obs[i]; o.x -= spd * dt;
 if (pb.x < o.x+o.w-6 && pb.x+pb.w > o.x+6 && pb.y < GY && pb.y+pb.h > GY-o.h+5) {
 state = 'over'; 
 bgMusic.pause();
@@ -256,12 +260,15 @@ btn.textContent = 'блин блинский'; overlay.style.display = 'flex';
 if (o.x + o.w < -20) obs.splice(i, 1);
 }
 for (let i = parts.length - 1; i >= 0; i--) {
-const pt = parts[i]; pt.x += pt.vx; pt.y += pt.vy; pt.life -= 0.035;
+const pt = parts[i]; pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.life -= 0.035 * dt;
 if (pt.life <= 0) parts.splice(i, 1);
 }
 }
-function loop() {
-update();
+let lastTime = performance.now();
+function loop(now) {
+const dt = Math.min(2.5, (now - lastTime) / 16.67);
+lastTime = now;
+update(dt);
 ctx.clearRect(0, 0, W, H);
 drawBg();
 obs.forEach(o => {
@@ -279,7 +286,7 @@ ctx.beginPath(); ctx.arc(pt.x, pt.y, 3.5, 0, Math.PI*2); ctx.fill();
 ctx.globalAlpha = 1;
 requestAnimationFrame(loop);
 }
-loop();
+requestAnimationFrame(loop);
 </script>
 </body>
 </html>
